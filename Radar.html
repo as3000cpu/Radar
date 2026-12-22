@@ -1,0 +1,623 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src https://*.ytimg.com https://*.ggpht.com data:; connect-src https://www.googleapis.com; base-uri 'none'; form-action 'none'">
+<title>Brawl Stars Trend Radar</title>
+<style>
+:root{--bg:#0d0f17;--card:#161a26;--line:#272d40;--text:#e8eaf2;--muted:#8d94ab;--accent:#ffc425;--hot:#ff5c7a;--ok:#3ddc97;--blue:#6aa8ff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header,nav,#filters,main,footer,#status{max-width:1200px;margin:0 auto;padding:0 16px}
+header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;padding-top:14px}
+h1{font-size:20px;margin:0}h2{font-size:16px;margin:24px 0 10px}h3{margin:0 0 6px;font-size:15px}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--accent);box-shadow:0 0 12px var(--accent);margin-right:9px}
+nav{display:flex;gap:4px;overflow-x:auto;border-bottom:1px solid var(--line);margin-top:10px}
+nav button{background:none;border:0;border-bottom:2px solid transparent;color:var(--muted);padding:10px 12px;border-radius:0;white-space:nowrap}
+nav button.on{color:var(--text);border-color:var(--accent)}
+button,select,input,textarea{font:inherit;color:var(--text);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px 11px}
+button{cursor:pointer}button.primary{background:var(--accent);color:#181200;border-color:var(--accent);font-weight:700}
+button:disabled{opacity:.5;cursor:wait}
+a{color:var(--blue);text-decoration:none}a:hover{text-decoration:underline}
+#filters{display:flex;gap:16px;flex-wrap:wrap;margin-top:12px;align-items:center}
+#status{margin-top:12px}#status div{border:1px solid var(--line);border-left:4px solid var(--accent);background:var(--card);border-radius:8px;padding:10px 12px;overflow-wrap:anywhere}
+#status div.err{border-left-color:var(--hot)}
+.muted{color:var(--muted);font-size:12.5px}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
+.stats{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;min-width:0}
+.big{font-size:26px;font-weight:700}
+.video{padding:0;overflow:hidden}.video img{width:100%;aspect-ratio:16/9;object-fit:cover;display:block;background:#000}
+.video .body{padding:12px}.video h3{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.badge{display:inline-block;border:1px solid var(--line);border-radius:99px;padding:1px 8px;font-size:11.5px;margin:0 4px 4px 0;color:var(--muted)}
+.badge.Breakout{color:var(--hot);border-color:var(--hot)}.badge.Outlier{color:var(--accent);border-color:var(--accent)}.badge.hot{color:var(--ok);border-color:var(--ok)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.table{overflow-x:auto}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--muted);font-weight:500;font-size:12px}
+details{margin-top:8px}summary{cursor:pointer;color:var(--muted)}
+.form label{display:block;margin:12px 0}.chips label{display:inline-block;margin:0 14px 6px 0}
+input[type=search]{min-width:220px}textarea{width:100%;min-height:60px}
+li{margin:4px 0}footer{padding:24px 16px}
+</style>
+</head>
+<body>
+<header>
+  <h1><span class="dot"></span>Brawl Stars Trend Radar</h1>
+  <div id="quota" class="muted"></div>
+</header>
+<nav id="tabs">
+  <button data-tab="overview">Overview</button><button data-tab="research">Research</button>
+  <button data-tab="videos">Videos</button><button data-tab="trends">Trends</button>
+  <button data-tab="opps">Opportunities</button><button data-tab="saved">Saved ideas</button>
+  <button data-tab="method">Data &amp; method</button><button data-tab="settings">Settings</button>
+</nav>
+<div id="status" hidden></div>
+<div id="filters">
+  <label>Uploaded <select id="fDays"><option value="1">last 24 hours</option><option value="7">last 7 days</option><option value="30" selected>last 30 days</option><option value="90">last 90 days</option><option value="365">last year</option></select></label>
+  <label>Type <select id="fKind"><option value="all">All</option><option value="short">Likely Shorts</option><option value="long">Long-form</option></select></label>
+  <label><input type="checkbox" id="fRel" checked> Brawl Stars only</label>
+</div>
+<main id="view"></main>
+<footer class="muted">Data from the official YouTube Data API v3. Scores, statuses, topics and ideas are calculated by this app, not by YouTube.</footer>
+<script>
+"use strict";
+const FORMATS=[["Ranking / tier list",new RegExp("tier ?list|\\brank(ing|ed every|ing every)\\b|\\branking\\b|worst to best|best to worst")],["Top-N list",new RegExp("\\btop ?\\d+\\b|^\\d+ (things|facts|secrets|tips|reasons|mistakes|brawlers)")],["Facts / secrets",new RegExp("\\bfacts?\\b|secret|hidden|easter egg|you (didn'?t|did not|don'?t) know")],["Lore / story",new RegExp("\\blore\\b|\\bstory\\b|backstory|theory|origin")],["Challenge",new RegExp("challenge|\\bonly\\b|\\bwithout\\b|\\bbut\\b|until i|if i (lose|die)|\\b0 to \\d")],["Versus / matchup",new RegExp("\\bvs\\.?\\b|\\bversus\\b|1v1|who (wins|would win)")],["Guide / tips",new RegExp("guide|how to|\\btips?\\b|tricks?|best build|best brawler|\\bpro\\b|mistakes")],["Update / news",new RegExp("update|new (brawler|skin|season|mode)|sneak peek|brawl talk|leak|release|balance")],["Opening / luck",new RegExp("opening|\\bdrops?\\b|starr|\\bluck|mega ?box|unbox")],["POV / meme",new RegExp("\\bpov\\b|\\bwhen\\b|meme|be like|types of|funny")],["Question / quiz",new RegExp("\\?|guess|quiz|which ")]];
+const STOP=new Set(["a", "after", "all", "always", "an", "and", "are", "as", "at", "be", "been", "before", "best", "brawl", "brawler", "brawlers", "brawlstars", "bs", "but", "by", "can", "cant", "challenge", "challenges", "day", "did", "do", "does", "dont", "edit", "end", "ever", "every", "fact", "facts", "for", "from", "funny", "fyp", "game", "gameplay", "games", "gaming", "get", "got", "guide", "guides", "had", "has", "have", "he", "her", "his", "how", "i", "if", "im", "in", "into", "is", "it", "its", "ive", "just", "like", "lore", "made", "make", "me", "meme", "memes", "more", "most", "much", "my", "never", "new", "no", "not", "now", "of", "on", "one", "only", "or", "our", "out", "over", "part", "rank", "ranked", "ranking", "rankings", "ranks", "really", "secret", "secrets", "she", "short", "shorts", "shortsfeed", "so", "star", "stars", "subscribe", "supercell", "than", "that", "the", "their", "them", "then", "there", "these", "they", "this", "tip", "tips", "to", "too", "trending", "trick", "tricks", "up", "update", "updates", "us", "use", "using", "video", "videos", "viral", "vs", "wait", "was", "watch", "we", "were", "what", "when", "where", "which", "who", "why", "will", "with", "without", "you", "your", "youtube"]);
+const PLAYBOOK={"Ranking / tier list": ["Rankings invite viewers to disagree, which tends to prompt comments.", ["Rank everything about {T} from worst to best using one clear test", "Let viewer comments build a {T} tier list, then test their #1", "Beginner vs expert tier list: where does {T} really land?"], ["I ranked {T} and one result surprised me.", "Your favorite is lower than you think: {T}.", "Stop me when you disagree with this {T} ranking.", "There is only one S-tier when it comes to {T}.", "I tested {T} so you don't have to argue about it."]], "Top-N list": ["A numbered list promises a clear payoff and gives a reason to stay to the end.", ["3 {T} mistakes you can show on screen", "5 things about {T}, saving the most useful for last", "3 {T} moments ranked by how hard they are to pull off"], ["Number 1 is the one almost nobody uses: {T}.", "Three things about {T} in thirty seconds.", "If you care about {T}, don't skip number 2.", "I found five {T} details. Here's the best.", "You probably know number 3. Not number 1."]], "Facts / secrets": ["A curiosity gap: viewers want to check whether they already knew it.", ["Test a {T} rumor in a friendly match and show the result", "3 overlooked {T} details, each proven on screen", "What changed about {T} between two versions of the game"], ["You've seen {T} a hundred times and missed this.", "I didn't believe this about {T} until I tested it.", "Look closely at {T}. Notice anything?", "This {T} detail is easy to miss.", "Did you know this about {T}?"]], "Lore / story": ["Story theories reward attention to detail and invite debate.", ["The {T} story told in 45 seconds, using in-game evidence only", "A {T} theory: show three clues, then ask viewers to judge", "Connect {T} to another character through visual clues"], ["The story behind {T} is stranger than it looks.", "Three clues about {T} that fit together.", "What if we've had {T} wrong?", "The background tells the real {T} story.", "Here's the {T} theory I can't shake."]], "Challenge": ["A clear rule creates stakes, and viewers stay to see if you succeed.", ["Win a match using only {T}, with one extra rule", "Each loss adds a new {T} restriction", "Viewers set the {T} rule for your next attempt"], ["If I lose with {T}, I start over.", "Can you win with only {T}?", "This {T} rule made the game much harder.", "One life, one try: {T}.", "You chose the {T} challenge. Here it goes."]], "Versus / matchup": ["A head-to-head gives an instant question with a visible answer.", ["{T} against its hardest counter, best of three", "Same {T} matchup at two skill levels", "Viewers vote on a {T} matchup before you reveal the winner"], ["Who wins: {T} or its counter?", "Pick a side before the {T} fight starts.", "Everyone says {T} loses this. Let's see.", "One change flips this {T} matchup.", "Round three of {T} decides it."]], "Guide / tips": ["Solves a specific problem, so viewers have a reason to save and share it.", ["One {T} technique shown wrong, then right", "3 situations where {T} wins and 1 where it fails", "Review a real {T} match and pause at each decision"], ["You're probably using {T} wrong.", "One change that makes {T} easier.", "Do this with {T} before your next match.", "Losing with {T}? Check this first.", "The {T} trick takes ten seconds to learn."]], "Update / news": ["Timely: players look for information right after changes appear.", ["What the {T} change means for your next match (cite the official source)", "Test {T} before and after the change side by side", "Winners and losers from the {T} news"], ["{T} just changed. Here's what matters.", "Before you spend anything on {T}, watch this.", "The {T} detail the announcement moves past quickly.", "Is {T} better or worse now? I checked.", "Three things to know about {T} today."]], "Opening / luck": ["Uncertain outcomes keep people watching until the reveal.", ["Set a goal for {T} and count honestly until you hit it", "Predict your {T} results first, then compare", "Show the full {T} results with no cuts and tally them"], ["Will {T} give me what I need?", "Guess what I get from {T}.", "The last one from {T} changed everything.", "I saved up for {T}. Here's the result.", "How lucky can {T} be?"]], "POV / meme": ["Relatable situations get tagged and shared between friends.", ["POV: your random teammate discovers {T}", "3 types of players when {T} appears", "Expectation vs reality with {T}"], ["POV: you finally try {T}.", "Every lobby has this {T} player.", "When {T} works exactly once.", "Tell me you use {T} without telling me.", "Your teammate after seeing {T}:"]], "Question / quiz": ["Viewers answer in their heads, then stay to check.", ["Guess the {T} clue in three rounds of rising difficulty", "Pause-to-answer {T} quiz using your own footage", "Ask a {T} question and feature comment answers next time"], ["Can you answer this {T} question?", "Only real players get round three: {T}.", "What would you do here with {T}?", "Guess the {T} clue before the timer ends.", "Which {T} choice is correct?"]], "Gameplay / other": ["A strong moment or clear skill is easy to understand without context.", ["One {T} play, replayed with the decision explained", "Follow a {T} comeback from the worst position", "A clean {T} montage built around a single technique"], ["Watch what {T} does in the last three seconds.", "This {T} play shouldn't have worked.", "One move turned this {T} match around.", "I had no health left. Then: {T}.", "Keep your eye on {T}."]]};
+// ===== Scoring, trends and ideas (same rules as the Python version) =====
+const SHORT_MAX=180, MIN_PEERS=5, PEER_MIN_AGE=3, OUTLIER_MULT=3, MIN_VIEWS=1000, BREAKOUT_AGE=14, EMERGING=7;
+const DAY=86400000, RETENTION_DAYS=30, BASELINE_HOURS=12;
+const TOPIC_QUERIES=["facts","secrets","update","ranking","lore","guide","challenge","gameplay"];
+const WIN=["Breakout","Outlier","Above normal"];
+const nowIso=()=>new Date().toISOString().replace(/\.\d+Z$/,"Z");
+const toInt=v=>v==null?null:Number(v);
+const r1=x=>Math.round(x*10)/10, r2=x=>Math.round(x*100)/100;
+const median=a=>{const s=[...a].sort((x,y)=>x-y),m=s.length>>1;return s.length%2?s[m]:(s[m-1]+s[m])/2};
+const cmp=(a,b)=>a<b?-1:a>b?1:0;
+const uniq=a=>[...new Set(a)];
+
+function duration(t){const m=/^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/.exec(t||"");
+  if(!m)return 0;const [d,h,mi,s]=m.slice(1).map(x=>Number(x||0));return d*86400+h*3600+mi*60+s}
+function normalize(item,fetched){
+  const sn=item.snippet, st=item.statistics||{}, p=item.player||{};
+  const w=toInt(p.embedWidth), h=toInt(p.embedHeight), seconds=duration((item.contentDetails||{}).duration);
+  const vertical=(w&&h)?w<=h:null;
+  const kind=(!(seconds>0&&seconds<=SHORT_MAX)||vertical===false)?"long":"short";
+  const text=[sn.title||"",sn.description||"",(sn.tags||[]).join(" ")].join(" ").toLowerCase();
+  const th=sn.thumbnails||{};
+  return {id:item.id,title:sn.title||"",channel_id:sn.channelId,channel:sn.channelTitle||"",published:sn.publishedAt,
+    thumbnail:(th.medium||th.default||{}).url||"",views:toInt(st.viewCount),likes:toInt(st.likeCount),comments:toInt(st.commentCount),
+    seconds,kind,shape_known:vertical!==null,relevant:/brawl\s*-?\s*stars?|brawlstars|#brawl/.test(text),
+    live:(sn.liveBroadcastContent||"none")!=="none",fetched_at:fetched};
+}
+const ageDays=v=>Math.max((Date.parse(v.fetched_at)-Date.parse(v.published))/DAY,0);
+const perDay=v=>v.views==null?null:v.views/Math.max(ageDays(v),1);
+
+function scoreVideos(videos,channels){
+  const pools={};
+  videos.forEach(v=>{const s=perDay(v);if(s!=null)(pools[v.kind]=pools[v.kind]||[]).push(s)});
+  return videos.map(v=>{
+    const ch=channels[v.channel_id]||{}, r={...v}, vpd=perDay(v);
+    r.url=(v.kind==="short"?"https://www.youtube.com/shorts/":"https://www.youtube.com/watch?v=")+encodeURIComponent(v.id);
+    r.age_days=r1(ageDays(v)); r.views_per_day=vpd==null?null:Math.round(vpd); r.subscribers=ch.subscribers??null;
+    const peers=(ch.baseline||[]).filter(p=>p.id!==v.id&&p.kind===v.kind&&p.views!=null&&ageDays(p)>=PEER_MIN_AGE);
+    r.peers=peers.length; r.channel_checked="baseline" in ch;
+    const typical=peers.length>=MIN_PEERS?median(peers.map(p=>p.views)):null;
+    r.channel_median=typical==null?null:Math.round(typical);
+    r.multiple=(!typical||v.views==null)?null:r2(v.views/typical);
+    r.views_per_sub=(r.subscribers&&v.views!=null)?r2(v.views/r.subscribers):null;
+    r.score=null; r.score_parts=null;
+    if(r.multiple!=null){
+      const chPts=60*Math.min(1,Math.log10(Math.max(r.multiple,1))), pool=pools[v.kind];
+      const velPts=25*pool.filter(x=>x<=vpd).length/pool.length;
+      const parts={channel:r1(chPts),velocity:r1(velPts),reach:null};
+      let total=chPts+velPts, outOf=85;
+      if(r.views_per_sub!=null){const reach=15*Math.min(1,Math.log10(1+r.views_per_sub)/Math.log10(11));parts.reach=r1(reach);total+=reach;outOf=100}
+      r.score=Math.round(100*total/outOf); r.score_parts=parts;
+    }
+    const big=(v.views||0)>=MIN_VIEWS;
+    r.status=r.multiple==null?"Not enough data":r.multiple>=OUTLIER_MULT&&big?(r.age_days<=BREAKOUT_AGE?"Breakout":"Outlier")
+      :r.multiple>=1.5&&big?"Above normal":"Normal for channel";
+    r.confidence=r.multiple==null?null:(r.peers<10||r.age_days<2)?"low":"normal";
+    r.format=classify(v.title);
+    return r;
+  });
+}
+const classify=title=>{const low=title.toLowerCase();const f=FORMATS.find(([,p])=>p.test(low));return f?f[0]:"Gameplay / other"};
+function terms(title){
+  const low=title.toLowerCase().replace(/['’]/g,"").replace(/brawl\s*stars?/g," | ");
+  const out=new Set();
+  low.split(/[|!?.,:;()\[\]\-–—\/"+&]+/).forEach(chunk=>{
+    const words=chunk.match(/[\p{L}\p{N}]+/gu)||[];
+    const keep=words.map(w=>!STOP.has(w)&&w.length>2&&!/^\d+$/.test(w));
+    words.forEach((w,i)=>{if(keep[i]){out.add(w);if(keep[i+1])out.add(w+" "+words[i+1])}});
+  });
+  return out;
+}
+function groupStats(rows){
+  const speeds=rows.map(r=>r.views_per_day).filter(x=>x!=null), comp=rows.filter(r=>r.multiple!=null);
+  return {videos:rows.length,channels:uniq(rows.map(r=>r.channel_id)).length,median_vpd:speeds.length?Math.round(median(speeds)):0,
+    compared:comp.length,outliers:comp.filter(r=>r.status==="Breakout"||r.status==="Outlier").length,
+    above:comp.filter(r=>WIN.includes(r.status)).length,recent:rows.filter(r=>r.age_days<=EMERGING).length};
+}
+function findTopics(rows){
+  const index=new Map();
+  rows.forEach(r=>terms(r.title).forEach(t=>{if(!index.has(t))index.set(t,[]);index.get(t).push(r)}));
+  const cand=new Map([...index].filter(([,g])=>g.length>=3&&uniq(g.map(r=>r.channel_id)).length>=2));
+  const chosen=[], words=t=>t.split(" ").length;
+  [...cand.keys()].sort((a,b)=>words(b)-words(a)||cand.get(b).length-cand.get(a).length||cmp(a,b)).forEach(term=>{
+    const ids=new Set(cand.get(term).map(r=>r.id));
+    const dup=chosen.some(([,o])=>{const both=[...ids].filter(i=>o.has(i)).length;return both/(ids.size+o.size-both)>=0.8});
+    if(!dup)chosen.push([term,ids]);
+  });
+  const all=rows.length?groupStats(rows):null, recentShare=all?all.recent/all.videos:0;
+  return chosen.map(([term])=>{
+    const g=cand.get(term), t=groupStats(g); t.topic=term;
+    const lift=all.median_vpd?t.median_vpd/all.median_vpd:0; t.speed_lift=r2(lift);
+    const share=t.recent/t.videos, rch=uniq(g.filter(r=>r.age_days<=EMERGING).map(r=>r.channel_id)).length;
+    t.tags=[];
+    if(recentShare<=0.67&&t.recent>=3&&rch>=2&&share>=0.6&&share>=1.5*recentShare)t.tags.push("Emerging");
+    if(t.videos<=6&&lift>=1.5)t.tags.push("Few videos, strong interest");
+    if(t.outliers>=2)t.tags.push("Repeat outliers");
+    t.strength=Math.round(Math.min(t.channels,10)*3+Math.min(lift,3)*15+(t.compared?t.above/t.compared:0)*25);
+    t.promising=t.above>=1||lift>=1.25;
+    const best=[...g].sort((a,b)=>(b.score||0)-(a.score||0));
+    t.examples=best.slice(0,5).map(r=>r.id);
+    const f=best.slice(0,10).map(r=>r.format), n=x=>f.filter(y=>y===x).length;
+    t.format=f.reduce((a,b)=>n(b)>n(a)?b:a);
+    return t;
+  }).sort((a,b)=>b.strength-a.strength||cmp(a.topic,b.topic)).slice(0,40);
+}
+function findFormats(rows){
+  const groups=new Map();
+  rows.forEach(r=>{const k=r.format+"|"+r.kind;if(!groups.has(k))groups.set(k,[]);groups.get(k).push(r)});
+  return [...groups.values()].map(g=>{const w=g.filter(r=>WIN.includes(r.status));
+    return {...groupStats(g),format:g[0].format,kind:g[0].kind,repeats:w.length>=3&&uniq(w.map(r=>r.channel_id)).length>=2}})
+    .sort((a,b)=>b.repeats-a.repeats||(b.compared?b.above/b.compared:0)-(a.compared?a.above/a.compared:0)||b.median_vpd-a.median_vpd);
+}
+function findOpps(topics,rows){
+  const byId=Object.fromEntries(rows.map(r=>[r.id,r]));
+  return topics.filter(t=>t.promising).slice(0,12).map(t=>{
+    const [interesting,ideas,hooks]=PLAYBOOK[t.format];
+    const name=t.topic.replace(/(^|\s)\S/g,c=>c.toUpperCase()), fill=s=>s.split("{T}").join(name);
+    const why=[`${t.videos} videos from ${t.channels} channels mention it.`,
+      `Median speed is ${t.median_vpd.toLocaleString("en-US")} views/day, ${t.speed_lift}x the median of this data set.`,
+      t.compared?`${t.above} of ${t.compared} channel-compared videos reached at least 1.5x their channel's median.`:"No channel comparison is available yet, so treat this as weak evidence."];
+    const g=t.examples.map(i=>byId[i]), shorts=g.filter(r=>r.kind==="short");
+    const shape=shorts.length*2>=g.length?`Vertical Short, about ${Math.trunc(median(shorts.map(r=>r.seconds)))} seconds (median of the example Shorts)`
+      :`Long-form video, about ${Math.max(1,Math.round(median(g.filter(r=>r.kind==="long").map(r=>r.seconds))/60))} minutes (median of the examples)`;
+    return {topic:t.topic,tags:t.tags,format:t.format,evidence:(t.channels<3||t.compared<3)?"Thin":t.videos<10?"Moderate":"Broader",
+      why:why.join(" "),interesting,ideas:ideas.map(fill),hooks:hooks.map(fill),suggested_format:`${t.format}. ${shape}.`,examples:t.examples.slice(0,3)};
+  });
+}
+
+// ===== Storage (stays in this browser) =====
+const store={get(k,d){try{return JSON.parse(localStorage.getItem("radar."+k))??d}catch(e){return d}},
+  set(k,v){try{localStorage.setItem("radar."+k,JSON.stringify(v))}catch(e){throw new Error("This browser blocked saving. Turn off private browsing and try again.")}}};
+const emptyDb=()=>({videos:{},channels:{},log:[],last_run:null});
+let db=emptyDb(), saved=[], idb=null, storageWarning="";
+const req=r=>new Promise((ok,no)=>{r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+async function openDb(){
+  try{const open=indexedDB.open("trend-radar",1);open.onupgradeneeded=()=>open.result.createObjectStore("kv");
+    idb=await req(open);db=(await req(idb.transaction("kv").objectStore("kv").get("db")))||emptyDb();
+  }catch(e){storageWarning="This browser is not letting the app keep data, so results will be lost when you close the page."}
+}
+async function persist(){if(!idb)return;try{await req(idb.transaction("kv","readwrite").objectStore("kv").put(db,"db"))}
+  catch(e){storageWarning="Could not save results in this browser (storage may be full)."}}
+async function purge(){
+  const cutoff=Date.now()-RETENTION_DAYS*DAY, fresh=t=>Date.parse(t)>cutoff;
+  for(const b of ["videos","channels"])db[b]=Object.fromEntries(Object.entries(db[b]).filter(([,v])=>fresh(v.fetched_at)));
+  db.log=db.log.filter(e=>fresh(e.time));
+  let changed=false;
+  saved.forEach(s=>{if(s.source_fetched&&!fresh(s.source_fetched)){s.source_title=s.source_fetched="";changed=true}});
+  if(changed)store.set("saved",saved);
+}
+
+// ===== YouTube API =====
+const job={running:false,message:"",error:null,warnings:[]};
+const pacificDay=()=>new Intl.DateTimeFormat("en-CA",{timeZone:"America/Los_Angeles"}).format(new Date());
+function usage(){const u=store.get("usage",{});return u.day===pacificDay()?u:{day:pacificDay(),search:0,units:0}}
+class ApiError extends Error{constructor(m,fatal){super(m);this.fatal=fatal}}
+async function yt(endpoint,params){
+  const key=store.get("key","");
+  const clean=Object.fromEntries(Object.entries(params).filter(([,v])=>v!=null&&v!==""));
+  const record=(count,error)=>{const u=usage();u[endpoint==="search"?"search":"units"]++;try{store.set("usage",u)}catch(e){}
+    const p={...clean};if(p.id)p.id=p.id.split(",").length+" ids";
+    db.log=[...db.log,{time:nowIso(),endpoint:endpoint+".list",results:count,error,params:p}].slice(-500)};
+  let res,data;
+  try{res=await fetch("https://www.googleapis.com/youtube/v3/"+endpoint+"?"+new URLSearchParams(clean),
+      {headers:{"X-Goog-Api-Key":key},signal:AbortSignal.timeout?AbortSignal.timeout(30000):undefined});
+    data=await res.json();
+  }catch(e){const t="Could not reach YouTube. Check your internet connection and keep this page open.";record(0,t);throw new ApiError(t,true)}
+  if(!res.ok){
+    const err=data.error||{}, reason=((err.errors||[])[0]||{}).reason||"", msg=err.message||"";
+    const text=`YouTube API error ${res.status} ${reason}: ${msg}`.split(key).join("[key]");
+    record(0,text);
+    const fatal=/quota|api key|keyinvalid|not been used|disabled|forbidden|blocked|ratelimit/i.test(reason+" "+msg)
+      &&!(endpoint==="playlistItems"&&reason==="playlistNotFound");
+    throw new ApiError(text,fatal);
+  }
+  record((data.items||[]).length,null);
+  return data;
+}
+async function searchIds(q,after,order,pages,region,language,short){
+  let ids=[],token=null;
+  for(let i=0;i<pages;i++){
+    const d=await yt("search",{part:"id",q,type:"video",order,maxResults:50,publishedAfter:after,regionCode:region,
+      relevanceLanguage:language,videoDuration:short?"short":null,pageToken:token});
+    ids.push(...(d.items||[]).map(x=>x.id&&x.id.videoId).filter(Boolean));
+    token=d.nextPageToken;if(!token)break;
+  }
+  return ids;
+}
+async function batched(endpoint,ids,extra){
+  const out=[];
+  for(let i=0;i<ids.length;i+=50)out.push(...((await yt(endpoint,{...extra,id:ids.slice(i,i+50).join(",")})).items||[]));
+  return out;
+}
+const getVideos=ids=>batched("videos",ids,{part:"snippet,statistics,contentDetails,player",maxHeight:720});
+
+async function collect(o){
+  const after=new Date(Date.now()-o.days*DAY).toISOString().replace(/\.\d+Z$/,"Z");
+  let queries=o.topics.map(t=>"brawl stars "+t);
+  if(o.custom)queries.push("brawl stars "+o.custom);
+  if(o.shorts_only)queries=queries.map(q=>q+" #shorts");
+  const found=new Map();let stopped=null;
+  for(const [i,q] of queries.entries()){
+    job.message=`Searching ${i+1}/${queries.length}: ${q}`;
+    let ids;
+    try{ids=await searchIds(q,after,o.order,o.pages,o.region,o.language,o.shorts_only)}
+    catch(e){if(!found.size)throw e;stopped=e;break}
+    ids.forEach((id,rank)=>{if(!found.has(id))found.set(id,{});found.get(id)[q]=rank});
+  }
+  job.message=`Fetching statistics for ${found.size} videos`;
+  const stamp=nowIso(), fresh=[];
+  for(const item of await getVideos([...found.keys()])){
+    const v=normalize(item,stamp);if(v.live)continue;
+    const hit=found.get(v.id), old=db.videos[v.id]||{};
+    v.queries=uniq([...(old.queries||[]),...Object.keys(hit)]).sort();v.rank=Math.min(...Object.values(hit));
+    db.videos[v.id]=v;fresh.push(v);
+  }
+  db.last_run={time:stamp,queries,found:fresh.length,options:o};
+  await persist();
+  if(stopped)throw stopped;
+  const order=fresh.filter(v=>v.relevant).sort((a,b)=>(perDay(b)||0)-(perDay(a)||0));
+  const wanted=uniq(order.map(v=>v.channel_id)).slice(0,o.max_channels);
+  const stale=Date.now()-BASELINE_HOURS*3600000;
+  const todo=wanted.filter(c=>!(db.channels[c]&&db.channels[c].baseline&&Date.parse(db.channels[c].fetched_at)>stale));
+  if(!todo.length)return;
+  job.message=`Reading ${todo.length} channels`;
+  const channels=await batched("channels",todo,{part:"snippet,statistics,contentDetails"});
+  for(const [n,ch] of channels.entries()){
+    job.message=`Comparing channel ${n+1}/${channels.length}: ${ch.snippet.title}`;
+    const st=ch.statistics||{};
+    const entry={title:ch.snippet.title,fetched_at:nowIso(),subscribers:st.hiddenSubscriberCount?null:toInt(st.subscriberCount)};
+    try{
+      const list=await yt("playlistItems",{part:"contentDetails",playlistId:ch.contentDetails.relatedPlaylists.uploads,maxResults:50});
+      const items=await getVideos((list.items||[]).map(i=>i.contentDetails.videoId)), at=nowIso();
+      entry.baseline=items.map(i=>normalize(i,at)).filter(v=>!v.live)
+        .map(v=>({id:v.id,views:v.views,published:v.published,kind:v.kind,fetched_at:v.fetched_at}));
+    }catch(e){if(!(e instanceof ApiError)||e.fatal)throw e;job.warnings.push(entry.title+": "+e.message)}
+    db.channels[ch.id]=entry;
+  }
+}
+async function runJob(o){
+  let lock=null;
+  try{lock=await navigator.wakeLock.request("screen")}catch(e){}   // keep the screen on during a run
+  try{await purge();await collect(o);job.message="Done"}
+  catch(e){job.error=e instanceof ApiError?e.message:"Unexpected error: "+e.message}
+  finally{await persist();job.running=false;if(lock)lock.release()}
+}
+
+async function report(q){
+  await purge();
+  const days=Number(q.get("days")||30), kind=q.get("kind")||"all", only=(q.get("relevant")||"1")==="1";
+  const videos=Object.values(db.videos), cutoff=Date.now()-days*DAY;
+  const rows=scoreVideos(only?videos.filter(v=>v.relevant):videos,db.channels)
+    .filter(r=>Date.parse(r.published)>=cutoff&&(kind==="all"||r.kind===kind));
+  const topics=findTopics(rows);
+  return {videos:rows,topics,formats:findFormats(rows),opportunities:findOpps(topics,rows),
+    stored:videos.length,last_run:db.last_run,log:db.log.slice(-100).reverse()};
+}
+
+// ===== Stands in for the Python server =====
+async function api(path,body){
+  const url=new URL(path,"https://local.invalid"), p=url.pathname;
+  if(p==="/api/status")return {has_key:!!store.get("key",""),job:{...job},usage:usage(),topics:TOPIC_QUERIES};
+  if(p==="/api/report")return report(url.searchParams);
+  if(p==="/api/saved"&&!body)return [...saved];
+  if(p==="/api/key"){
+    const key=String(body.key||"").trim();
+    if(key&&!/^[A-Za-z0-9._-]{20,200}$/.test(key))throw new Error("That does not look like an API key.");
+    store.set("key",key);return {ok:true};
+  }
+  if((p==="/api/collect"||p==="/api/supply")&&!store.get("key",""))throw new Error("Add your API key in Settings first.");
+  if(p==="/api/collect"){
+    const clamp=(v,a,b,d)=>Math.max(a,Math.min(Math.trunc(Number.isFinite(+v)?+v:d),b));
+    const o={topics:(body.topics||[]).filter(t=>TOPIC_QUERIES.includes(t)),custom:String(body.custom||"").trim().slice(0,80),
+      days:clamp(body.days,1,365,30),order:["viewCount","date","relevance"].includes(body.order)?body.order:"viewCount",
+      pages:clamp(body.pages,1,3,1),region:String(body.region||"").toUpperCase().slice(0,2),
+      language:String(body.language||"").toLowerCase().slice(0,2),shorts_only:!!body.shorts_only,max_channels:clamp(body.max_channels,0,150,40)};
+    if(!o.topics.length&&!o.custom)throw new Error("Pick at least one search topic.");
+    if(job.running)throw new Error("A research run is already in progress.");
+    Object.assign(job,{running:true,message:"Starting",error:null,warnings:[]});
+    runJob(o);return {ok:true};
+  }
+  if(p==="/api/supply"){
+    const topic=String(body.topic||"").slice(0,60);
+    try{
+      const ids=await searchIds("brawl stars "+topic,new Date(Date.now()-14*DAY).toISOString().replace(/\.\d+Z$/,"Z"),"relevance",1);
+      const videos=(await getVideos(ids)).map(i=>normalize(i,nowIso())), words=topic.toLowerCase().split(/\s+/);
+      const match=videos.filter(v=>v.relevant&&words.every(w=>v.title.toLowerCase().includes(w)));
+      return {returned:videos.length,matching:match.length,capped:ids.length>=50,channels:uniq(match.map(v=>v.channel_id)).length,checked:nowIso()};
+    }finally{await persist()}
+  }
+  if(p==="/api/saved"){
+    if(body.delete)saved=saved.filter(s=>s.id!==body.delete);
+    else if(body.id)saved.forEach(s=>{if(s.id===body.id)for(const k of ["notes","status"])if(k in body)s[k]=String(body[k]).slice(0,2000)});
+    else{
+      const item=Object.fromEntries(["topic","idea","hook","source_title","source_url"].map(k=>[k,String(body[k]||"").slice(0,500)]));
+      const v=db.videos[body.video_id];
+      saved.unshift({...item,id:Math.random().toString(36).slice(2,10),created:nowIso(),notes:"",status:"New",source_fetched:v?v.fetched_at:""});
+    }
+    store.set("saved",saved);return {ok:true};
+  }
+  if(p==="/api/clear"){
+    if(job.running)throw new Error("Wait for the current run to finish.");
+    db=emptyDb();saved.forEach(s=>s.source_title=s.source_fetched="");store.set("saved",saved);await persist();return {ok:true};
+  }
+  throw new Error("Not found");
+}
+
+// ===== CSV =====
+async function exportCsv(what){
+  let cols,rows;
+  if(what==="saved"){cols=["created","topic","idea","hook","notes","status","source_title","source_url"];rows=saved}
+  else{const d=await report(new URLSearchParams(filterQuery()));
+    if(what==="trends"){cols=["topic","tags","format","videos","channels","median_vpd","speed_lift","compared","above","outliers","recent","strength"];
+      rows=d.topics.map(t=>({...t,tags:t.tags.join("; ")}))}
+    else{cols=["title","url","channel","kind","format","published","fetched_at","views","views_per_day","subscribers","views_per_sub","channel_median","multiple","peers","score","status","confidence"];rows=d.videos}}
+  const cell=v=>{let t=v==null?"":String(v);if(/^[=+\-@\t\r]/.test(t))t="'"+t;return '"'+t.replace(/"/g,'""')+'"'};
+  const text="\ufeff"+[cols,...rows.map(r=>cols.map(c=>r[c]))].map(r=>r.map(cell).join(",")).join("\r\n");
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type:"text/csv"}));
+  a.download=`brawl-${what}-${new Date().toISOString().slice(0,10)}.csv`;document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),10000);
+}
+
+const $ = s => document.querySelector(s);
+// Everything from YouTube is untrusted text: always escape it before putting it on the page.
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const num = n => n == null ? "n/a" : Number(n).toLocaleString();
+const when = t => t ? new Date(t).toLocaleString() : "never";
+
+let tab = "overview", data = null, status = null, ideas = [], wasRunning = false;
+let search = "", sort = "score", statusFilter = "", shown = 48;
+
+const filterQuery = () => `days=${$("#fDays").value}&kind=${$("#fKind").value}&relevant=${$("#fRel").checked ? 1 : 0}`;
+
+function banner(text, isError) {
+  $("#status").hidden = !text;
+  $("#status").innerHTML = text ? `<div class="${isError ? "err" : ""}">${esc(text)}</div>` : "";
+}
+
+async function refresh() {
+  [data, ideas, status] = await Promise.all([api("/api/report?" + filterQuery()), api("/api/saved"), api("/api/status")]);
+  quota(); render();
+}
+function quota() {
+  const u = status.usage;
+  $("#quota").textContent = `Today (this app only): ${u.search}/100 searches · ${u.units}/10,000 other units`;
+}
+async function poll() {
+  try {
+    status = await api("/api/status"); quota();
+    const j = status.job;
+    if (j.running) { banner("Collecting… " + j.message); wasRunning = true; setTimeout(poll, 1200); return; }
+    if (wasRunning) {
+      wasRunning = false;
+      await refresh();
+      if (j.error) banner(j.error + " (Anything collected before the error was kept.)", true);
+      else banner("Research complete." + (j.warnings.length ? ` ${j.warnings.length} channel(s) could not be read.` : ""));
+    }
+  } catch (e) { banner("Something went wrong. Reload the page.", true); }
+}
+
+function videoCard(v) {
+  const p = v.score_parts;
+  return `<article class="card video">
+  <a href="${esc(v.url)}" target="_blank" rel="noopener"><img loading="lazy" src="${esc(v.thumbnail)}" alt=""></a>
+  <div class="body">
+   <h3><a href="${esc(v.url)}" target="_blank" rel="noopener">${esc(v.title)}</a></h3>
+   <div class="muted">${esc(v.channel)} · ${esc(new Date(v.published).toLocaleDateString())}</div>
+   <div><b>${num(v.views)}</b> views · ${num(v.views_per_day)}/day</div>
+   <div><span class="badge ${esc(v.status.split(" ")[0])}">${esc(v.status)}</span><span class="badge">${v.kind === "short" ? (v.shape_known ? "Likely Short" : "Possible Short") : "Long-form"}</span><span class="badge">${esc(v.format)}</span></div>
+   <details><summary>${v.score == null ? "Why no score?" : `Outlier score ${v.score}/100${v.confidence === "low" ? " (low confidence)" : ""}`}</summary>
+   <div class="muted">${v.score == null
+      ? (v.channel_checked ? `Only ${v.peers} comparable videos on this channel; 5 are needed.` : "This channel has not been analysed. Raise “channels to compare” and run research again.")
+      : `${v.multiple}× the channel median of ${num(v.channel_median)} views (${v.peers} comparable videos).<br>
+         Channel comparison ${p.channel}/60 + speed ${p.velocity}/25 + subscriber reach ${p.reach == null ? "hidden (score rescaled from 85)" : p.reach + "/15"}.`}
+   <br>Subscribers: ${num(v.subscribers)}${v.views_per_sub == null ? "" : ` · ${v.views_per_sub} views per subscriber`}<br>Statistics fetched ${esc(when(v.fetched_at))}</div></details>
+   <div class="row" style="margin-top:8px"><button data-save-video="${esc(v.id)}">Save as idea</button></div>
+  </div></article>`;
+}
+const grid = list => list.length ? `<div class="grid">${list.map(videoCard).join("")}</div>` : `<p class="muted">Nothing matches yet.</p>`;
+
+function sortVideos(list, key) {
+  const value = {score:v => v.score ?? -1, views:v => v.views ?? -1, newest:v => Date.parse(v.published),
+    vpd:v => v.views_per_day ?? -1, multiple:v => v.multiple ?? -1, relevance:v => -v.rank}[key];
+  return [...list].sort((a, b) => value(b) - value(a));
+}
+
+function topicTable(topics) {
+  if (!topics.length) return `<p class="muted">No topic appears in at least 3 videos from 2 channels yet. Collect more data or widen the filters.</p>`;
+  return `<div class="table"><table><tr><th>Topic</th><th>Videos / channels</th><th>Median views/day</th><th>Beat channel median 1.5×</th><th>Signals</th></tr>
+  ${topics.map(t => `<tr><td><a href="#" data-topic="${esc(t.topic)}"><b>${esc(t.topic)}</b></a></td><td>${t.videos} / ${t.channels}</td>
+  <td>${num(t.median_vpd)} <span class="muted">(${t.speed_lift}×)</span></td><td>${t.above} of ${t.compared}</td>
+  <td>${t.tags.map(x => `<span class="badge hot">${esc(x)}</span>`).join("")}</td></tr>`).join("")}</table></div>`;
+}
+
+const views = {
+  overview() {
+    const v = data.videos;
+    if (!data.stored) return `<div class="card"><h3>No data yet</h3><p>${status.has_key ? "Open <b>Research</b> and run your first search." : "Open <b>Settings</b>, paste your YouTube API key, then go to <b>Research</b>."}</p><p class="muted">This app never shows sample data. Everything here comes from your own API requests.</p></div>`;
+    const stat = (label, value) => `<div class="card"><div class="big">${value}</div><div class="muted">${label}</div></div>`;
+    return `<p class="muted">Last research run: ${esc(when(data.last_run?.time))}. Numbers describe the videos you collected, not all of YouTube.</p>
+    <div class="grid stats">${stat("videos in view", v.length)}${stat("likely Shorts", v.filter(x => x.kind === "short").length)}
+    ${stat("channels", new Set(v.map(x => x.channel_id)).size)}${stat("compared with own channel", v.filter(x => x.multiple != null).length)}
+    ${stat("breakouts + outliers", v.filter(x => x.status === "Breakout" || x.status === "Outlier").length)}</div>
+    <h2>Trending topics</h2>${topicTable(data.topics.slice(0, 8))}
+    <h2>Recent breakout videos</h2><p class="muted">Uploaded in the last 14 days, at least 3× the channel's median and 1,000 views.</p>${grid(sortVideos(v.filter(x => x.status === "Breakout"), "score").slice(0, 6))}
+    <h2>Top-performing videos (by views)</h2>${grid(sortVideos(v, "views").slice(0, 6))}`;
+  },
+  research() {
+    return `<div class="card form"><h3>Collect fresh data from YouTube</h3>
+    <div class="chips">${status.topics.map(t => `<label><input type="checkbox" name="topic" value="${t}" checked> ${t}</label>`).join("")}</div>
+    <label>Extra search (optional) <input id="rCustom" placeholder="e.g. a brawler name" maxlength="80"></label>
+    <label>Uploaded within <select id="rDays"><option value="7">7 days</option><option value="30" selected>30 days</option><option value="90">90 days</option><option value="365">1 year</option></select></label>
+    <label>YouTube sort order <select id="rOrder"><option value="viewCount">Views</option><option value="date">Newest</option><option value="relevance">Relevance</option></select></label>
+    <label><input type="checkbox" id="rShorts" checked> Focus on Shorts (adds #shorts, asks for videos under 4 minutes)</label>
+    <label>Result pages per search (50 videos each) <select id="rPages"><option>1</option><option>2</option><option>3</option></select></label>
+    <label>Channels to compare <input id="rChannels" type="number" min="0" max="150" value="40"> <span class="muted">about 2 quota units each</span></label>
+    <label>Region code <input id="rRegion" value="US" maxlength="2" size="3"> Language <input id="rLang" value="en" maxlength="2" size="3"> <span class="muted">leave blank for no preference</span></label>
+    <p id="cost" class="muted"></p><button class="primary" id="run">Run research</button></div>`;
+  },
+  videos() {
+    let list = data.videos.filter(v => (v.title + " " + v.channel).toLowerCase().includes(search.toLowerCase()) && (!statusFilter || v.status === statusFilter));
+    list = sortVideos(list, sort);
+    const opt = (value, label, current) => `<option value="${value}" ${value === current ? "selected" : ""}>${label}</option>`;
+    return `<div class="row" style="margin:14px 0"><input type="search" id="q" placeholder="Search title or channel" value="${esc(search)}">
+    <label>Sort <select id="sort">${[["score","Outlier score"],["multiple","Channel multiple"],["vpd","Views per day"],["views","Views"],["newest","Newest"],["relevance","Relevance (search rank)"]].map(o => opt(...o, sort)).join("")}</select></label>
+    <select id="st">${opt("", "Any status", statusFilter)}${["Breakout","Outlier","Above normal","Normal for channel","Not enough data"].map(s => opt(s, s, statusFilter)).join("")}</select>
+    <button data-csv="videos">Export CSV</button><span class="muted">${list.length} videos (CSV uses the top filters)</span></div>
+    ${grid(list.slice(0, shown))}${list.length > shown ? `<p><button id="more">Show more</button></p>` : ""}`;
+  },
+  trends() {
+    return `<h2>Topics</h2><p class="muted">Phrases from titles. Click one to see its videos. “Emerging” means mostly uploaded in the last 7 days compared with the rest of your data; it needs a range longer than 7 days. <button data-csv="trends">Export CSV</button></p>
+    ${topicTable(data.topics)}
+    <h2>Formats</h2><p class="muted">Guessed from title wording. “Repeats” needs 3+ above-normal videos from 2+ channels.</p>
+    <div class="table"><table><tr><th>Format</th><th>Type</th><th>Videos / channels</th><th>Median views/day</th><th>Above normal</th><th></th></tr>
+    ${data.formats.map(f => `<tr><td>${esc(f.format)}</td><td>${f.kind}</td><td>${f.videos} / ${f.channels}</td><td>${num(f.median_vpd)}</td><td>${f.above} of ${f.compared}</td><td>${f.repeats ? '<span class="badge hot">Repeats</span>' : ""}</td></tr>`).join("")}</table></div>`;
+  },
+  opps() {
+    if (!data.opportunities.length) return `<p class="muted">No promising topic yet. Collect more data or widen the filters.</p>`;
+    const byId = Object.fromEntries(data.videos.map(v => [v.id, v]));
+    return `<p class="muted">The evidence line uses your data. “Why interesting”, ideas and hooks are fill-in templates for the detected format, not AI or YouTube advice. Some topic words are not nouns, so edit the wording, check any claim in-game, and watch the examples first.</p>
+    ${data.opportunities.map((o, i) => `<div class="card" style="margin-bottom:12px">
+    <h3>${esc(o.topic)} ${o.tags.map(t => `<span class="badge hot">${esc(t)}</span>`).join("")}<span class="badge">Evidence: ${o.evidence}</span></h3>
+    <p><b>What the data shows:</b> ${esc(o.why)} <span class="muted">This is a correlation, not proof the topic caused the views.</span></p>
+    <p><b>Why it may interest viewers:</b> ${esc(o.interesting)}</p><p><b>Suggested format:</b> ${esc(o.suggested_format)}</p>
+    <b>Video ideas</b><ol>${o.ideas.map((x, n) => `<li>${esc(x)} <button data-save-opp="${i}" data-n="${n}">Save</button></li>`).join("")}</ol>
+    <b>Hooks</b><ul>${o.hooks.map(x => `<li>${esc(x)}</li>`).join("")}</ul>
+    <b>Examples</b><ul>${o.examples.map(id => `<li><a href="${esc(byId[id].url)}" target="_blank" rel="noopener">${esc(byId[id].title)}</a> <span class="muted">${num(byId[id].views)} views, fetched ${esc(when(byId[id].fetched_at))}</span></li>`).join("")}</ul>
+    <button data-supply="${esc(o.topic)}">Check recent supply (uses 1 search)</button> <span class="muted" role="status"></span></div>`).join("")}`;
+  },
+  saved() {
+    return `<div class="row" style="margin:14px 0"><button data-csv="saved">Export CSV</button></div>
+    <div class="card form"><h3>Add your own idea</h3><label><input id="own" style="width:100%" placeholder="Video idea" maxlength="500"></label><button id="addOwn">Save</button></div>
+    ${ideas.map(s => `<div class="card" style="margin-top:10px"><h3>${esc(s.idea)}</h3>
+    ${s.hook ? `<div>Hook: ${esc(s.hook)}</div>` : ""}<div class="muted">${esc(s.topic)} · saved ${esc(when(s.created))}</div>
+    ${s.source_url ? `<a href="${esc(s.source_url)}" target="_blank" rel="noopener">${esc(s.source_title || "Source video")}</a>` : ""}
+    <textarea data-notes="${esc(s.id)}" placeholder="Notes (saved when you click outside)">${esc(s.notes)}</textarea>
+    <div class="row"><select data-status="${esc(s.id)}">${["New","Scripting","Filming","Published","Dropped"].map(x => `<option ${x === s.status ? "selected" : ""}>${x}</option>`).join("")}</select>
+    <button data-delete="${esc(s.id)}">Delete</button></div></div>`).join("")}`;
+  },
+  method() {
+    return `<h2>How scores work</h2><div class="card"><ul>
+    <li><b>Views per day</b> = views ÷ age in days when fetched (minimum 1 day). It is a lifetime average, not today's views.</li>
+    <li><b>Channel median</b> = middle view count of the channel's other recent uploads (up to 50) of the same type, at least 3 days old. At least 5 are required.</li>
+    <li><b>Score (0–100)</b>: up to 60 points for the multiple over that median (60 × log10 of the multiple, full at 10×); up to 25 for the share of your collected videos of the same type it matches or beats on views/day; up to 15 for views per subscriber (15 × log10(1+ratio) ÷ log10(11), full at 10). If subscribers are hidden, the other 85 points are rescaled.</li>
+    <li><b>Breakout</b>: 3×+ median, 1,000+ views, 14 days old or less. <b>Outlier</b>: same, but older. High views alone never earn either.</li>
+    <li>A score of 40 from speed alone does not make a video an outlier. Read the status, not just the number.</li></ul></div>
+    <h2>Limits you should know</h2><div class="card"><ul>
+    <li>The API has no “Shorts” flag. “Likely Short” means 3 minutes or less and vertical or square. “Possible” means the shape was unavailable.</li>
+    <li>Search returns a sample chosen by YouTube, not every video. A topic that is rare here may be common on YouTube.</li>
+    <li>No retention, watch time, click-through rate, impressions or view history. Those are private to each channel owner.</li>
+    <li>View and subscriber counts can lag; subscriber counts are rounded by YouTube.</li>
+    <li>Default quota: 100 searches per day plus 10,000 units for other calls, resetting at midnight Pacific Time.</li>
+    <li>Collected data older than 30 days is deleted, following YouTube's storage rules.</li></ul></div>
+    <h2>Request log (latest 100, key never recorded)</h2><div class="table"><table><tr><th>Time</th><th>Endpoint</th><th>Parameters</th><th>Results</th></tr>
+    ${data.log.map(l => `<tr><td>${esc(when(l.time))}</td><td>${esc(l.endpoint)}</td><td class="muted">${esc(Object.entries(l.params).map(([k, v]) => k + "=" + v).join(" · "))}</td><td>${l.error ? esc(l.error) : l.results}</td></tr>`).join("")}</table></div>`;
+  },
+  settings() {
+    return `<div class="card form"><h3>YouTube API key</h3><p>${status.has_key ? "✅ A key is saved." : "No key saved yet."}</p>
+    <label><input type="password" id="key" autocomplete="off" placeholder="Paste your key" style="width:100%"></label>
+    <button class="primary" id="saveKey">Save key</button> <button id="delKey">Remove key</button>
+    <p class="muted">Saved in this browser only, and sent only to Google. Anyone using this device and browser could read it, so don't save it on a shared device. Restrict it to YouTube Data API v3 and to this website's address.</p></div>
+    <div class="card" style="margin-top:12px"><h3>Stored data</h3><p class="muted">${data.stored} videos stored. Saved ideas are kept when you clear.</p><button id="clear">Delete collected data</button></div>`;
+  }
+};
+
+function render() {
+  if (!data) return;
+  document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === tab));
+  $("#filters").style.display = ["overview","videos","trends","opps"].includes(tab) ? "" : "none";
+  $("#view").innerHTML = views[tab]();
+  if (tab === "research") cost();
+}
+function cost() {
+  const n = document.querySelectorAll("[name=topic]:checked").length + ($("#rCustom").value.trim() ? 1 : 0);
+  $("#cost").textContent = `This run uses up to ${n * $("#rPages").value} of your 100 daily searches.`;
+}
+
+document.addEventListener("click", async e => {
+  const el = e.target.closest("button, a[data-topic]");
+  if (!el) return;
+  const d = el.dataset;
+  try {
+    if (d.csv) await exportCsv(d.csv);
+    else if (d.tab) { tab = d.tab; shown = 48; render(); }
+    else if (d.topic) { e.preventDefault(); search = d.topic; statusFilter = ""; tab = "videos"; render(); }
+    else if (el.id === "more") { shown += 48; render(); }
+    else if (el.id === "run") {
+      await api("/api/collect", {topics:[...document.querySelectorAll("[name=topic]:checked")].map(x => x.value),
+        custom:$("#rCustom").value, days:+$("#rDays").value, order:$("#rOrder").value, shorts_only:$("#rShorts").checked,
+        pages:+$("#rPages").value, max_channels:+$("#rChannels").value, region:$("#rRegion").value, language:$("#rLang").value});
+      $("#fDays").value = $("#rDays").value; tab = "overview"; wasRunning = true; render(); poll();
+    }
+    else if (el.id === "saveKey" || el.id === "delKey") {
+      const key = el.id === "saveKey" ? $("#key").value.trim() : "";
+      if (el.id === "saveKey" && !key) return;
+      await api("/api/key", {key}); await refresh(); banner(key ? "Key saved. Now open Research." : "Key removed.");
+    }
+    else if (el.id === "clear") { if (confirm("Delete all collected videos and logs?")) { await api("/api/clear", {}); await refresh(); } }
+    else if (d.saveVideo) {
+      const v = data.videos.find(x => x.id === d.saveVideo);
+      await api("/api/saved", {idea:`My take on a ${v.format} ${v.kind === "short" ? "Short" : "video"}`, topic:v.format, source_title:v.title, source_url:v.url, video_id:v.id});
+      ideas = await api("/api/saved"); el.textContent = "Saved ✓"; el.disabled = true;
+    }
+    else if (d.saveOpp) {
+      const o = data.opportunities[d.saveOpp], v = data.videos.find(x => x.id === o.examples[0]);
+      await api("/api/saved", {idea:o.ideas[d.n], hook:o.hooks[d.n], topic:o.topic, source_title:v.title, source_url:v.url, video_id:v.id});
+      ideas = await api("/api/saved"); el.textContent = "Saved ✓"; el.disabled = true;
+    }
+    else if (d.supply) {
+      el.disabled = true;
+      const r = await api("/api/supply", {topic:d.supply});
+      el.nextElementSibling.textContent = `Last 14 days: ${r.matching} of ${r.returned} search results (${r.channels} channels) name this topic in the title${r.capped ? "; more results exist beyond this first page" : ""}. Checked ${when(r.checked)}.`;
+      status = await api("/api/status"); quota();
+    }
+    else if (el.id === "addOwn") { if ($("#own").value.trim()) { await api("/api/saved", {idea:$("#own").value.trim()}); ideas = await api("/api/saved"); render(); } }
+    else if (d.delete) { if (confirm("Delete this idea?")) { await api("/api/saved", {delete:d.delete}); ideas = await api("/api/saved"); render(); } }
+  } catch (err) { banner(err.message, true); el.disabled = false; }
+});
+document.addEventListener("change", async e => {
+  const el = e.target;
+  try {
+    if (["fDays","fKind","fRel"].includes(el.id)) { shown = 48; await refresh(); }
+    else if (el.id === "sort") { sort = el.value; render(); }
+    else if (el.id === "st") { statusFilter = el.value; render(); }
+    else if (el.dataset.notes || el.dataset.status) {
+      await api("/api/saved", el.dataset.notes ? {id:el.dataset.notes, notes:el.value} : {id:el.dataset.status, status:el.value});
+      ideas = await api("/api/saved");
+    }
+    else if (tab === "research") cost();
+  } catch (err) { banner(err.message, true); }
+});
+document.addEventListener("input", e => {
+  if (e.target.id === "q") { search = e.target.value; render(); const q = $("#q"); q.focus(); q.setSelectionRange(search.length, search.length); }
+});
+
+(async () => { saved = store.get("saved", []); await openDb(); await refresh(); if (storageWarning) banner(storageWarning, true); })().catch(e => banner(e.message, true));
+</script>
+</body>
+</html>
