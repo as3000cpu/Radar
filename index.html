@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https://*.ytimg.com https://*.ggpht.com data:; connect-src https://www.googleapis.com; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="theme-color" content="#0b0d14">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Trend Radar</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header><h1>Trend Radar</h1><button class="chip" data-tab="settings">Settings</button></header>
+<div id="status" hidden></div>
+<div id="filters" hidden>
+  <select id="fDays" aria-label="Upload date"><option value="1">24 hours</option><option value="7">7 days</option><option value="30" selected>30 days</option><option value="90">90 days</option><option value="365">1 year</option></select>
+  <select id="fKind" aria-label="Video type"><option value="all">All videos</option><option value="short">Shorts</option><option value="long">Long</option></select>
+  <label class="chip"><input type="checkbox" id="fRel" checked> Brawl only</label>
+</div>
+<main id="view"><div class="card">Loading… If this message stays, one of these files is missing from GitHub or has a different name: <b>app.js, core.js, data.js</b>.</div></main>
+<nav id="tabs">
+  <button data-tab="home"><i>⌂</i>Home</button><button data-tab="research"><i>⌕</i>Research</button>
+  <button data-tab="videos"><i>▶</i>Videos</button><button data-tab="trends"><i>↗</i>Trends</button><button data-tab="saved"><i>★</i>Saved</button>
+</nav>
+<script src="data.js"></script>
+<script src="core.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
